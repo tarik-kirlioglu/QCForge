@@ -40,7 +40,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 ### Requirements
 
-- Rust 1.78+
+- Rust 1.88+
 - For `--generate` flag: `samtools`, `bcftools`, and/or `fastqc` in PATH (only needed tools are checked)
 
 ## Usage
