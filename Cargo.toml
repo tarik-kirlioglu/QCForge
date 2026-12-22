@@ -7,7 +7,7 @@ license = "MIT"
 repository = "https://github.com/tarik-kirlioglu/QCForge"
 homepage = "https://github.com/tarik-kirlioglu/QCForge"
 authors = ["Tarık Kırlıoğlu"]
-rust-version = "1.78"
+rust-version = "1.88"
 
 [dependencies]
 ratatui = "0.30"
