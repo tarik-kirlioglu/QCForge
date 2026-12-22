@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - run: cargo +stable fmt --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      # Fails on clippy errors only. Add `-- -D warnings` once the existing warnings are fixed.
+      - run: cargo +stable clippy --locked --all-targets
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable test --locked
+      # demo_data contains a low-quality sample, so --strict must exit with 1
+      - name: Strict mode fails on demo data
+        run: |
+          status=0
+          ./target/debug/qcforge --strict --export-csv qc.csv demo_data || status=$?
+          test "$status" -eq 1
+          grep -q '^lowqual_exome.stats,.*,FAIL$' qc.csv
