@@ -52,6 +52,7 @@ async fn main() -> Result<()> {
 
     // Export mode: no TUI, just parse and dump (generate runs synchronously here)
     if cli.export_json.is_some() || cli.export_csv.is_some() || cli.export_html.is_some() {
+        let mut generated = Vec::new();
         if cli.generate {
             eprintln!("Scanning for BAM/VCF/FASTQ files...");
             let raw_files = scanner::scan_raw_files(&cli.input_dir, cli.max_depth)?;
@@ -65,14 +66,15 @@ async fn main() -> Result<()> {
                     "Found {} BAM/VCF/FASTQ file(s). Generating stats...",
                     raw_files.len()
                 );
-                generator::generate_stats(&raw_files, cli.output_dir.as_deref(), |msg| {
-                    eprintln!("  {}", msg);
-                })?;
+                generated =
+                    generator::generate_stats(&raw_files, cli.output_dir.as_deref(), |msg| {
+                        eprintln!("  {}", msg);
+                    })?;
                 eprintln!("Stats generation complete.\n");
             }
         }
 
-        let results = load_qc_data(&cli.input_dir, cli.max_depth).await?;
+        let results = load_qc_data(&cli.input_dir, cli.max_depth, &generated, cli.filter).await?;
 
         if let Some(ref json_path) = cli.export_json {
             let json = serde_json::to_string_pretty(&results)
@@ -143,10 +145,12 @@ async fn main() -> Result<()> {
     let scan_path = cli.input_dir.clone();
     let max_depth = cli.max_depth;
     let do_generate = cli.generate;
+    let filter = cli.filter;
     let output_dir = cli.output_dir.clone();
     let tx = action_tx.clone();
     tokio::spawn(async move {
         // Generate stats if requested
+        let mut generated = Vec::new();
         if do_generate {
             let _ = tx.send(Action::SplashStatus(
                 "Scanning for BAM/VCF/FASTQ files".to_string(),
@@ -175,7 +179,7 @@ async fn main() -> Result<()> {
                 )));
                 let out_dir = output_dir.clone();
                 let tx_gen = tx.clone();
-                if let Err(e) = tokio::task::spawn_blocking(move || {
+                match tokio::task::spawn_blocking(move || {
                     generator::generate_stats(&raw_files, out_dir.as_deref(), |msg| {
                         let _ = tx_gen.send(Action::SplashStatus(msg.to_string()));
                     })
@@ -183,15 +187,18 @@ async fn main() -> Result<()> {
                 .await
                 .unwrap_or_else(|e| Err(error::QcForgeError::Terminal(e.to_string())))
                 {
-                    let _ = tx.send(Action::Error(e.to_string()));
-                    return;
+                    Ok(paths) => generated = paths,
+                    Err(e) => {
+                        let _ = tx.send(Action::Error(e.to_string()));
+                        return;
+                    }
                 }
             }
         }
 
         // Load QC data
         let _ = tx.send(Action::SplashStatus("Loading QC data".to_string()));
-        match load_qc_data(&scan_path, max_depth).await {
+        match load_qc_data(&scan_path, max_depth, &generated, filter).await {
             Ok(results) => {
                 let _ = tx.send(Action::LoadComplete(results));
             }
@@ -225,9 +232,14 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn load_qc_data(scan_path: &std::path::Path, max_depth: usize) -> Result<QcResults> {
+async fn load_qc_data(
+    scan_path: &std::path::Path,
+    max_depth: usize,
+    generated: &[std::path::PathBuf],
+    filter: Option<cli::ToolFilter>,
+) -> Result<QcResults> {
     let scan_path_buf = scan_path.to_path_buf();
-    let detected = scanner::scan_directory(scan_path, max_depth)?;
+    let detected = scanner::discover(scan_path, max_depth, generated, filter)?;
 
     let mut results = QcResults {
         scan_path: scan_path_buf,

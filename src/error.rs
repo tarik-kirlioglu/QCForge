@@ -24,6 +24,13 @@ pub enum QcForgeError {
     #[error("Invalid numeric value in {field}: {value}")]
     NumericParse { field: String, value: String },
 
+    #[error("{first} and {second} would both write {output}; rename one or use separate output directories")]
+    OutputCollision {
+        first: String,
+        second: String,
+        output: String,
+    },
+
     #[error("CSV error: {0}")]
     Csv(#[from] csv::Error),
 

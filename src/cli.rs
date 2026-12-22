@@ -53,7 +53,7 @@ pub struct Cli {
     pub metadata: Option<PathBuf>,
 }
 
-#[derive(clap::ValueEnum, Clone, Debug)]
+#[derive(clap::ValueEnum, Clone, Copy, Debug)]
 pub enum ToolFilter {
     Samtools,
     Bcftools,
