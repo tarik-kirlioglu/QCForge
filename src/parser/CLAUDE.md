@@ -18,7 +18,9 @@ Modules for parsing QC tool outputs. 3 parsers, 18 unit tests total.
 - Parsed sections: SN, TSTV, ST, AF, QUAL, IDD, DP
 - SN format: `SN\tid\tkey:\tvalue` (different from samtools: has an id field)
 - DP.bin field is String type (can contain non-numeric values like `>500`)
-- QUAL.num_tstv field is f64 type (decimal values like 1.5)
+- AF and QUAL rows list SNPs, transitions, transversions, then indels: the indel count is column 7, not 5
+- QUAL.num_tstv is an f64 ratio computed from the ts and tv columns (0 when tv is 0)
+- QUAL.quality is `Option<f64>`: bcftools writes `.` for variants without a QUAL value
 - File detection: first lines are searched for "This file was produced by bcftools stats"
 - 7 unit tests
 

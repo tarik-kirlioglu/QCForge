@@ -34,7 +34,7 @@ cargo run -- -g --export-json qc.json <DIR> # Generate + JSON export
 cargo run -- --thresholds custom.toml <DIR>  # Custom threshold config
 cargo run -- --strict --export-csv out.csv <DIR>  # Strict mode (exit 1 on FAIL)
 cargo run -- --metadata samples.tsv <DIR>    # Cohort grouping by panel/case_type/batch/...
-cargo test                           # Run all tests (48 tests)
+cargo test                           # Run all tests (62 tests)
 cargo clippy                         # Lint check
 cargo fmt                            # Code formatting
 ```
@@ -82,7 +82,7 @@ src/
 - **Naming:** Rust standard snake_case. Struct names PascalCase. Module names snake_case.
 - **Imports:** Internal imports via `use crate::`. Wildcard imports (`use x::*`) are forbidden; use explicit imports.
 - **Clippy:** `cargo clippy` must pass with no warnings. `#[allow(...)]` only with a justification comment.
-- **Tests:** Each parser module must contain its own unit tests (`#[cfg(test)] mod tests`). Test data as inline strings. Currently 52 tests (18 parser + 4 export + 11 threshold + 3 summary + 7 cohort + 5 metadata + 4 html_export).
+- **Tests:** Each parser module must contain its own unit tests (`#[cfg(test)] mod tests`). Test data as inline strings. Currently 62 tests (20 parser + 4 export + 11 threshold + 3 summary + 7 cohort + 5 metadata + 4 html_export + 4 scanner + 4 generator).
 - **Async:** File I/O runs in background via tokio::spawn. FastQC zip processing uses spawn_blocking. The TUI event loop must never block.
 - **Terminal restore:** Terminal state must be restored even on panic (use panic hook).
 
@@ -96,6 +96,7 @@ src/
 - Splash screen: An animated ice-blue ASCII logo over a full-screen grid of A/T/G/C letters. Letter positions are fixed (deterministic hash); animation uses double-helix sine wave coloring — letters on the helix are bright, near helix are mid-tint, far from helix are dim (near-black). `splash_tick` increments every 250ms (in the `Action::Render` handler); transitions to the main UI after 24 ticks (~6s) + data ready. `pending_results` buffers data until splash finishes. `splash_status` shows dynamic progress messages (e.g. "Running samtools stats on sample.bam").
 - crossterm event-stream feature requires futures StreamExt.
 - `--generate` mode skips if stats file / `_fastqc.zip` already exists (idempotent).
+- With `--output-dir`, generated files are loaded even when that directory is outside `<DIR>`. Same-named inputs from different directories that map to one output file are an error (`OutputCollision`), not a skip.
 - Generator checks whether samtools/bcftools/fastqc are available in PATH.
 - Generator accepts an `on_progress` callback for per-file status updates. In TUI mode, the callback sends `Action::SplashStatus`; in export mode, it writes to stderr via eprintln.
 - FastQC output naming: `sample.fastq.gz` → `sample_fastqc.zip`. FastQC writes to disk itself; no stdout capture needed.

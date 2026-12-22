@@ -166,9 +166,11 @@ pub struct AfEntry {
 
 #[derive(Debug, Serialize)]
 pub struct QualEntry {
-    pub quality: f64,
+    /// `None` for variants without a QUAL value (bcftools writes `.`)
+    pub quality: Option<f64>,
     pub num_snps: u64,
     pub num_indels: u64,
+    /// ts/tv ratio within this quality bin
     pub num_tstv: f64,
 }
 
