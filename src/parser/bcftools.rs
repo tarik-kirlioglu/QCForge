@@ -50,21 +50,27 @@ pub fn parse_bcftools_stats(path: &Path, content: &str) -> Result<BcftoolsStats>
                     count: parse_num(path, "ST.count", fields[3])?,
                 });
             }
-            "AF" if fields.len() >= 5 => {
-                // AF\tid\tallele_freq\tnum_snps\tnum_indels
+            "AF" if fields.len() >= 7 => {
+                // AF\tid\tallele_freq\tnum_snps\tnum_ts\tnum_tv\tnum_indels\t...
                 allele_freq.push(AfEntry {
                     allele_freq: parse_num(path, "AF.freq", fields[2])?,
                     num_snps: parse_num(path, "AF.snps", fields[3])?,
-                    num_indels: parse_num(path, "AF.indels", fields[4])?,
+                    num_indels: parse_num(path, "AF.indels", fields[6])?,
                 });
             }
-            "QUAL" if fields.len() >= 6 => {
-                // QUAL\tid\tquality\tnum_snps\tnum_indels\tnum_tstv
+            "QUAL" if fields.len() >= 7 => {
+                // QUAL\tid\tquality\tnum_snps\tnum_ts\tnum_tv\tnum_indels
+                let ts: u64 = parse_num(path, "QUAL.ts", fields[4])?;
+                let tv: u64 = parse_num(path, "QUAL.tv", fields[5])?;
                 qual_dist.push(QualEntry {
-                    quality: parse_num(path, "QUAL.quality", fields[2])?,
+                    quality: match fields[2].trim() {
+                        "." => None,
+                        value => Some(parse_num(path, "QUAL.quality", value)?),
+                    },
                     num_snps: parse_num(path, "QUAL.snps", fields[3])?,
-                    num_indels: parse_num(path, "QUAL.indels", fields[4])?,
-                    num_tstv: parse_num(path, "QUAL.tstv", fields[5])?,
+                    num_indels: parse_num(path, "QUAL.indels", fields[6])?,
+                    // Like bcftools' own TSTV line, 0 when there are no transversions
+                    num_tstv: if tv == 0 { 0.0 } else { ts as f64 / tv as f64 },
                 });
             }
             "IDD" if fields.len() >= 4 => {
@@ -168,28 +174,28 @@ ST\t0\tT>C\t1180
 ST\t0\tT>G\t370
 # Allele frequency distribution:
 # AF, Stats by non-reference allele frequency:
-#   [2]id\t[3]allele frequency\t[4]number of SNPs\t[5]number of indels
-AF\t0\t0.000000\t0\t0
-AF\t0\t0.100000\t1200\t250
-AF\t0\t0.200000\t800\t180
-AF\t0\t0.300000\t500\t120
-AF\t0\t0.400000\t400\t100
-AF\t0\t0.500000\t2500\t350
-AF\t0\t0.600000\t380\t80
-AF\t0\t0.700000\t320\t50
-AF\t0\t0.800000\t500\t60
-AF\t0\t0.900000\t300\t30
-AF\t0\t1.000000\t300\t30
+#   [2]id\t[3]allele frequency\t[4]number of SNPs\t[5]number of transitions\t[6]number of transversions\t[7]number of indels\t[8]repeat-consistent\t[9]repeat-inconsistent\t[10]not applicable
+AF\t0\t0.000000\t0\t0\t0\t0\t0\t0\t0
+AF\t0\t0.100000\t1200\t800\t400\t250\t0\t0\t0
+AF\t0\t0.200000\t800\t533\t267\t180\t0\t0\t0
+AF\t0\t0.300000\t500\t333\t167\t120\t0\t0\t0
+AF\t0\t0.400000\t400\t266\t134\t100\t0\t0\t0
+AF\t0\t0.500000\t2500\t1666\t834\t350\t0\t0\t0
+AF\t0\t0.600000\t380\t253\t127\t80\t0\t0\t0
+AF\t0\t0.700000\t320\t213\t107\t50\t0\t0\t0
+AF\t0\t0.800000\t500\t333\t167\t60\t0\t0\t0
+AF\t0\t0.900000\t300\t200\t100\t30\t0\t0\t0
+AF\t0\t1.000000\t300\t200\t100\t30\t0\t0\t0
 # Quality distribution:
 # QUAL, Stats by quality:
-#   [2]id\t[3]quality\t[4]number of SNPs\t[5]number of indels\t[6]number of ts/tv
-QUAL\t0\t10.0\t500\t100\t1.5
-QUAL\t0\t20.0\t800\t150\t1.8
-QUAL\t0\t30.0\t1200\t200\t2.0
-QUAL\t0\t50.0\t2000\t350\t2.1
-QUAL\t0\t100.0\t1500\t250\t2.0
-QUAL\t0\t200.0\t1000\t150\t2.0
-QUAL\t0\t500.0\t200\t50\t1.9
+#   [2]id\t[3]Quality\t[4]number of SNPs\t[5]number of transitions (1st ALT)\t[6]number of transversions (1st ALT)\t[7]number of indels
+QUAL\t0\t10.0\t500\t300\t200\t100
+QUAL\t0\t20.0\t800\t480\t320\t150
+QUAL\t0\t30.0\t1200\t720\t480\t200
+QUAL\t0\t50.0\t2000\t1200\t800\t350
+QUAL\t0\t100.0\t1500\t900\t600\t250
+QUAL\t0\t200.0\t1000\t600\t400\t150
+QUAL\t0\t500.0\t200\t120\t80\t50
 # InDel length distribution:
 # IDD, InDel distribution:
 #   [2]id\t[3]length (deletions negative)\t[4]count
@@ -260,6 +266,8 @@ DP\t0\t50\t50\t0.59\t50\t0.59";
 
         assert_eq!(result.allele_freq.len(), 11);
         assert!((result.allele_freq[4].allele_freq - 0.4).abs() < 0.001);
+        assert_eq!(result.allele_freq[4].num_snps, 400);
+        assert_eq!(result.allele_freq[4].num_indels, 100);
     }
 
     #[test]
@@ -292,5 +300,29 @@ DP\t0\t50\t50\t0.59\t50\t0.59";
 
         let pct = result.summary.snp_percent();
         assert!((pct - 84.7).abs() < 0.1);
+    }
+
+    #[test]
+    fn test_parse_missing_qual() {
+        let path = PathBuf::from("test.vcf.stats");
+        let content = "QUAL\t0\t.\t2\t1\t1\t0\nQUAL\t0\t30.0\t5\t3\t2\t1\n";
+        let result = parse_bcftools_stats(&path, content).unwrap();
+
+        assert_eq!(result.qual_dist.len(), 2);
+        assert_eq!(result.qual_dist[0].quality, None);
+        assert_eq!(result.qual_dist[0].num_snps, 2);
+        assert_eq!(result.qual_dist[1].quality, Some(30.0));
+    }
+
+    #[test]
+    fn test_parse_qual_dist() {
+        let path = PathBuf::from("test.vcf.stats");
+        let result = parse_bcftools_stats(&path, SAMPLE_BCFTOOLS).unwrap();
+
+        assert_eq!(result.qual_dist.len(), 7);
+        assert_eq!(result.qual_dist[0].num_snps, 500);
+        assert_eq!(result.qual_dist[0].num_indels, 100);
+        // 300 transitions / 200 transversions
+        assert!((result.qual_dist[0].num_tstv - 1.5).abs() < 0.001);
     }
 }
