@@ -44,6 +44,6 @@ jobs:
       - name: Strict mode fails on demo data
         run: |
           status=0
-          ./target/debug/qcforge --strict --export-csv qc.csv demo_data || status=$?
+          cargo +stable run --locked -- --strict --export-csv qc.csv demo_data || status=$?
           test "$status" -eq 1
           grep -q '^lowqual_exome.stats,.*,FAIL$' qc.csv
