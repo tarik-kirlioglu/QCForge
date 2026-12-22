@@ -142,15 +142,9 @@ pub fn write_csv(
             warn_modules: Some(warn_count),
             fail_modules: Some(fail_count),
             qc_status: thresholds.map(|t| {
-                t.evaluate_sample(
-                    None,
-                    None,
-                    None,
-                    None,
-                    Some(report.basic_statistics.percent_gc),
-                )
-                .label()
-                .to_string()
+                t.evaluate_fastqc(report.basic_statistics.percent_gc, fail_count)
+                    .label()
+                    .to_string()
             }),
         })?;
     }
@@ -327,5 +321,21 @@ mod tests {
 
         // Cleanup
         let _ = std::fs::remove_file(&tsv_path);
+    }
+
+    #[test]
+    fn test_csv_fastqc_failed_module_is_warn() {
+        let mut results = make_results();
+        results.fastqc_reports[0]
+            .module_statuses
+            .push(("Adapter Content".into(), ModuleStatus::Fail));
+        let csv_path =
+            std::env::temp_dir().join(format!("qcforge_fastqc_{}.csv", std::process::id()));
+        write_csv(&csv_path, &results, Some(&ThresholdConfig::default())).unwrap();
+
+        let content = std::fs::read_to_string(&csv_path).unwrap();
+        let _ = std::fs::remove_file(&csv_path);
+        let row = content.lines().find(|l| l.contains(",fastqc,")).unwrap();
+        assert!(row.ends_with(",WARN"), "{}", row);
     }
 }

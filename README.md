@@ -223,6 +223,8 @@ direction = "LowerIsBetter"
 
 Use `--thresholds custom.toml` to load custom thresholds, or `--strict` to exit with code 1 if any sample fails.
 
+A FastQC report with any failed module is marked at least WARN. Module failures alone do not trigger `--strict`, because some are expected for library types such as RNA-seq or amplicon.
+
 ## License
 
 [MIT](LICENSE)

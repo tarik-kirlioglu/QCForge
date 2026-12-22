@@ -34,7 +34,7 @@ cargo run -- -g --export-json qc.json <DIR> # Generate + JSON export
 cargo run -- --thresholds custom.toml <DIR>  # Custom threshold config
 cargo run -- --strict --export-csv out.csv <DIR>  # Strict mode (exit 1 on FAIL)
 cargo run -- --metadata samples.tsv <DIR>    # Cohort grouping by panel/case_type/batch/...
-cargo test                           # Run all tests (62 tests)
+cargo test                           # Run all tests (63 tests)
 cargo clippy                         # Lint check
 cargo fmt                            # Code formatting
 ```
@@ -82,7 +82,7 @@ src/
 - **Naming:** Rust standard snake_case. Struct names PascalCase. Module names snake_case.
 - **Imports:** Internal imports via `use crate::`. Wildcard imports (`use x::*`) are forbidden; use explicit imports.
 - **Clippy:** `cargo clippy` must pass with no warnings. `#[allow(...)]` only with a justification comment.
-- **Tests:** Each parser module must contain its own unit tests (`#[cfg(test)] mod tests`). Test data as inline strings. Currently 62 tests (20 parser + 4 export + 11 threshold + 3 summary + 7 cohort + 5 metadata + 4 html_export + 4 scanner + 4 generator).
+- **Tests:** Each parser module must contain its own unit tests (`#[cfg(test)] mod tests`). Test data as inline strings. Currently 63 tests (20 parser + 5 export + 11 threshold + 3 summary + 7 cohort + 5 metadata + 4 html_export + 4 scanner + 4 generator).
 - **Async:** File I/O runs in background via tokio::spawn. FastQC zip processing uses spawn_blocking. The TUI event loop must never block.
 - **Terminal restore:** Terminal state must be restored even on panic (use panic hook).
 
@@ -108,6 +108,7 @@ src/
 - `SummarySortColumn` enum supports sorting across 17 columns; `s` key is context-aware: cycles SummarySortColumn in Summary tab, SortColumn in others.
 - ThresholdConfig can be loaded from TOML via `#[derive(Deserialize)]`. Default values follow bioinformatics standards.
 - GC% threshold is implemented as `gc_deviation`: `abs(gc - 50.0)` is computed and evaluated with LowerIsBetter.
+- FastQC status comes from `ThresholdConfig::evaluate_fastqc()` (shared by TUI, HTML and CSV): any failed module raises the sample to at least WARN, never FAIL, so module failures do not trip `--strict`.
 - `--strict` mode evaluates all samples via `check_qc_failures()` after export; exits with code 1 if any FAIL.
 - CSV export adds a `qc_status` column when thresholds are provided (`#[serde(skip_serializing_if = "Option::is_none")]`).
 - Cohort tab applies cohort-relative outlier detection across the loaded samples for 5 metrics (Mapping %, Dup %, Error rate, Ts/Tv, GC dev). Outliers are flagged via Tukey IQR fences (`Q1 − 1.5·IQR`, `Q3 + 1.5·IQR`) using linear-interpolation quartiles (numpy default, "Type 7"). The mutual `ThresholdConfig` is shown as an orthogonal signal: cohort outliers without absolute-FAIL render in yellow (`o`), cohort outliers that *also* fail an absolute threshold render in red (`●`). Each metric needs ≥5 samples to render a boxplot; otherwise a per-row "n=N — too small" hint is shown. If no metric qualifies, the whole tab shows a single warning message. Cohort detection is TUI-only — CSV/JSON exports are unchanged.

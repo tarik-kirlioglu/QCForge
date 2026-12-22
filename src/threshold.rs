@@ -153,6 +153,18 @@ impl ThresholdConfig {
 
         level
     }
+
+    /// Evaluate a FastQC report: GC content, raised to at least `Warn` when
+    /// any module failed. Module failures alone never `Fail` a sample, since
+    /// some are expected for library types such as RNA-seq or amplicon.
+    pub fn evaluate_fastqc(&self, gc_percent: f64, failed_modules: u32) -> QcLevel {
+        let level = self.evaluate_sample(None, None, None, None, Some(gc_percent));
+        if failed_modules > 0 {
+            level.worst(QcLevel::Warn)
+        } else {
+            level
+        }
+    }
 }
 
 #[cfg(test)]
