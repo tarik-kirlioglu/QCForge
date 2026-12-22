@@ -162,13 +162,7 @@ pub fn build_summary_rows(results: &QcResults, thresholds: &ThresholdConfig) -> 
                     ModuleStatus::Fail => (p, w, f + 1),
                 });
         let gc = report.basic_statistics.percent_gc;
-        let overall = thresholds.evaluate_sample(None, None, None, None, Some(gc));
-        // If FastQC has FAIL modules, override to at least Warn
-        let overall = if f > 0 {
-            overall.worst(QcLevel::Warn)
-        } else {
-            overall
-        };
+        let overall = thresholds.evaluate_fastqc(gc, f);
         rows.push(SummaryRow {
             filename: fname,
             tool: "FastQC".into(),
